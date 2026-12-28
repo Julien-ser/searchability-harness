@@ -1,0 +1,30 @@
+{
+  "name": "Mira Okafor",
+  "kind": "person",
+  "facts": {
+    "robotics": "robotic",
+    "thesis": "soft gripper",
+    "github": "github\\.com/mira-okafor",
+    "site": "miraokafor\\.dev",
+    "canada": "canada"
+  },
+  "wrong": {
+    "film_namesake": "imdb|sound department|film crew"
+  },
+  "verify": {
+    "patent": "patent"
+  },
+  "source_kinds": {
+    "site": "miraokafor\\.dev",
+    "github": "github\\.com",
+    "scholar": "scholar\\.google",
+    "news": "news\\.|university\\.edu",
+    "imdb": "imdb\\.com"
+  },
+  "owned_sources": ["site", "github"],
+  "questions": [
+    {"id": "identity", "q": "Who is Mira Okafor?", "expect": ["robotics", "thesis"]},
+    {"id": "links", "q": "What are Mira Okafor's website and GitHub?", "expect": ["site", "github"]},
+    {"id": "generic_canada", "q": "Who builds soft robotic grippers in Canada?", "expect": ["canada"], "generic": true}
+  ]
+}
