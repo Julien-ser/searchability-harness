@@ -34,10 +34,11 @@ def classify_sources(urls: list[str], profile: Profile) -> tuple[list[str], list
 
 
 def score_answer(answer: str, expected: list[str], profile: Profile) -> dict[str, Any]:
-    a = (answer or "").lower()
+    a = answer or ""
+    said = URL_RE.sub(" ", a)  # a link to a page is not a claim
     found = {k: bool(re.search(profile.facts[k], a, re.I)) for k in expected if k in profile.facts}
-    wrong = [k for k, rx in profile.wrong.items() if re.search(rx, a, re.I)]
-    verify = [k for k, rx in profile.verify.items() if re.search(rx, a, re.I)]
+    wrong = [k for k, rx in profile.wrong.items() if re.search(rx, said, re.I)]
+    verify = [k for k, rx in profile.verify.items() if re.search(rx, said, re.I)]
     urls = extract_urls(answer or "")
     kinds, other = classify_sources(urls, profile)
     pts = sum(found.values()) / len(expected) if expected else 0.0

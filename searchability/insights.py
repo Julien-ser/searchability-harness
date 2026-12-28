@@ -10,6 +10,12 @@ def _insight(priority: str, kind: str, message: str, evidence: dict[str, Any] | 
     return {"priority": priority, "kind": kind, "message": message, "evidence": evidence or {}}
 
 
+def _add(groups: dict[str, list[str]], key: str, question: str) -> None:
+    ids = groups.setdefault(key, [])
+    if question not in ids:
+        ids.append(question)
+
+
 def build_insights(profile: Profile, rows: list[dict[str, Any]], history: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     ok_rows = [r for r in rows if r.get("score") is not None]
@@ -18,7 +24,7 @@ def build_insights(profile: Profile, rows: list[dict[str, Any]], history: list[d
     wrong_by_key: dict[str, list[str]] = {}
     for r in rows:
         for w in r.get("wrong", []):
-            wrong_by_key.setdefault(w, []).append(r["id"])
+            _add(wrong_by_key, w, r["id"])
     for key, qids in sorted(wrong_by_key.items()):
         out.append(_insight(
             "high", "wrong_claim",
@@ -32,7 +38,7 @@ def build_insights(profile: Profile, rows: list[dict[str, Any]], history: list[d
     for r in ok_rows:
         for k, v in r.get("found", {}).items():
             if not v:
-                missing_by_key.setdefault(k, []).append(r["id"])
+                _add(missing_by_key, k, r["id"])
     for key, qids in sorted(missing_by_key.items(), key=lambda kv: -len(kv[1])):
         out.append(_insight(
             "high" if len(qids) > 1 else "medium", "missing_fact",
@@ -54,7 +60,7 @@ def build_insights(profile: Profile, rows: list[dict[str, Any]], history: list[d
             ))
 
     # 4. Generic (no-name) questions failing = not discoverable by strangers.
-    generic_fail = [r["id"] for r in ok_rows if r.get("generic") and r.get("score", 0) < 1.0]
+    generic_fail = list(dict.fromkeys(r["id"] for r in ok_rows if r.get("generic") and r.get("score", 0) < 1.0))
     if generic_fail:
         out.append(_insight(
             "high", "generic_discovery",
@@ -80,7 +86,7 @@ def build_insights(profile: Profile, rows: list[dict[str, Any]], history: list[d
     verify_by_key: dict[str, list[str]] = {}
     for r in rows:
         for v in r.get("verify", []):
-            verify_by_key.setdefault(v, []).append(r["id"])
+            _add(verify_by_key, v, r["id"])
     for key, qids in sorted(verify_by_key.items()):
         out.append(_insight(
             "medium", "verify_claim",
@@ -112,6 +118,14 @@ def build_insights(profile: Profile, rows: list[dict[str, Any]], history: list[d
                 f"Check whether a cited page moved or was de-indexed.",
                 {"previous": prev, "current": overall},
             ))
+
+    failed = [r["id"] for r in rows if r.get("score") is None]
+    if failed:
+        out.append(_insight(
+            "high", "failed_answers",
+            f"{len(failed)} answer(s) failed ({', '.join(dict.fromkeys(failed))}) and are not in the score. Fix those and run again before trusting it.",
+            {"questions": failed},
+        ))
 
     if not out:
         out.append(_insight(

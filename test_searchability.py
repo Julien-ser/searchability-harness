@@ -253,3 +253,63 @@ def test_cli_check_runs(capsys):
 
     assert main(["check"]) == 0
     assert "self-test ok" in capsys.readouterr().out
+
+
+# --- AIs that search by themselves, repeated runs, failures ---
+
+def _profile(**extra):
+    from searchability.profile import Profile
+    return Profile.from_dict({"name": "Acme", "kind": "brand", "facts": {"tools": "tools", "named": "acme"}, "wrong": {"film": "imdb"},
+                              "questions": [{"id": "who", "q": "Who is Acme?", "expect": ["tools"]}, {"id": "gen", "q": "Best tool maker?", "expect": ["named"], "generic": True}], **extra})
+
+
+class _Asker:
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def ask(self, question):
+        a = self.answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+
+def test_runs_give_a_spread_and_generic_is_separate():
+    from searchability.harness import run_profile
+    r = run_profile(_profile(), _Asker("makes tools", "no idea", "Acme", "Acme"), None, runs=2)
+    assert r["per_question"] == {"who": 0.5, "gen": 1.0} and r["spread"]["who"] == [0.0, 1.0]
+    assert (r["named_score"], r["generic_score"], r["overall"]) == (0.5, 1.0, 0.75)
+
+
+def test_failed_answer_is_left_out_not_scored_zero():
+    from searchability.harness import run_profile
+    r = run_profile(_profile(), _Asker("makes tools", RuntimeError("down"), "Acme", "Acme"), None, runs=2)
+    assert r["per_question"]["who"] == 1.0 and r["errors"] == 1
+    assert any(i["kind"] == "failed_answers" for i in r["insights"])
+
+
+def test_a_link_is_not_a_wrong_claim():
+    from searchability.scoring import score_answer
+    assert score_answer("Makes tools. Sources: https://imdb.com/x", ["tools"], _profile())["wrong"] == []
+    assert score_answer("Listed on IMDb.", ["tools"], _profile())["score"] == 0.0
+
+
+def test_cli_ask_command_history_and_total_failure(tmp_path, capsys):
+    import json
+    from searchability.cli import main
+    p = tmp_path / "p.json"
+    p.write_text(json.dumps({"name": "Acme", "facts": {"t": "tools"}, "questions": [{"id": "who", "q": "Who is Acme?", "expect": ["t"]}]}))
+    h = tmp_path / "h.jsonl"
+    go = lambda cmd: main(["run", str(p), "--ask-cmd", cmd, "--out", str(tmp_path), "--history", str(h)])
+    assert go("cat >/dev/null; echo makes tools") == 0
+    assert go("cat >/dev/null; echo nothing") == 0
+    assert "Score dropped from 100% to 0%" in next(tmp_path.glob("searchability-acme-*.md")).read_text()
+    assert go("cat >/dev/null; exit 3") == 1 and len(h.read_text().splitlines()) == 2
+    assert "every question failed" in capsys.readouterr().err
+
+
+def test_openrouter_needs_a_key():
+    import os, subprocess, sys
+    env = {k: v for k, v in os.environ.items() if k != "OPENROUTER_API_KEY"}
+    r = subprocess.run([sys.executable, "providers/openrouter.py"], input="hi", capture_output=True, text=True, env=env)
+    assert r.returncode == 2 and "OPENROUTER_API_KEY" in r.stderr

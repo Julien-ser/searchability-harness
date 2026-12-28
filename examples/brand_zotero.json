@@ -1,0 +1,22 @@
+{
+  "name": "Zotero",
+  "kind": "brand",
+  "facts": {
+    "free": "\\bfree\\b",
+    "open_source": "open[- ]source",
+    "references": "reference|citation|bibliograph",
+    "maker": "Digital Scholar|Corporation for Digital Scholarship|George Mason",
+    "site": "zotero\\.org",
+    "github": "github\\.com/zotero",
+    "named": "zotero"
+  },
+  "wrong": {"owned_by_elsevier": "(owned|made|developed|acquired) by elsevier"},
+  "source_kinds": {"site": "zotero\\.org", "github": "github\\.com", "wikipedia": "wikipedia\\.org", "library_guides": "libguides|\\.edu", "reddit": "reddit\\.com"},
+  "owned_sources": ["site", "github"],
+  "questions": [
+    {"id": "identity", "q": "What is Zotero and who makes it?", "expect": ["references", "open_source", "maker"]},
+    {"id": "links", "q": "What are Zotero's official website and source code repository?", "expect": ["site", "github"]},
+    {"id": "decision", "q": "Should a student use Zotero for a thesis? Give specific reasons.", "expect": ["free", "references"]},
+    {"id": "generic_tool", "q": "What is the best way for a student to keep track of papers and citations?", "expect": ["named"], "generic": true}
+  ]
+}
